@@ -1,60 +1,58 @@
 const Expense = require('../models/expense');
 const User = require('../models/user');
 let genai = require("@google/genai");
-const sequelize = require('../utils/db-connection');
 const { uploadToS3, getPresignedUrl } = require('../services/s3');
 const DownloadedFile = require('../models/downloadHistory');
 
-require('dotenv').config(); 
+require('dotenv').config();
 
 let ai = new genai.GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY
+  apiKey: process.env.GEMINI_API_KEY
 });
 
 const categorizeExpense = async (req, res) => {
   try {
     const { description } = req.body;
-  console.log(description )
+    console.log(description)
     const prompt = `Categorize this expense: "${description}". 
     Return ONLY one word from these exact categories: Food, Fuel, Shopping,Entertainment, Travel, Bills, Healthcare, Education, Other.
     Just respond with the category name, nothing else.`;
 
-   const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
-        contents: prompt,
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: prompt,
     });
 
     let category = response.text.trim();
- 
+
     res.status(200).json({ category });
 
   } catch (err) {
     console.error('AI Error:', err);
-    res.status(500).json({ 
+    res.status(500).json({
       error: "Failed to categorize",
     });
   }
 };
 const addExpense = async (req, res) => {
-    const t=await sequelize.transaction()
   try {
-    const { amount, description, category,note } = req.body;
+    const { amount, description, category, note } = req.body;
 
     const expense = await Expense.create({
       amount,
       description,
       category,
       note,
-      UserDetId: req.user.id ,
-    },{ transaction: t }
-  );
-    const user = await User.findByPk(req.user.id, { transaction: t });
+      user: req.user._id
+    });
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $inc: { totalExpense: amount } }
+    );
     user.totalExpense = user.totalExpense + Number(amount);
-     await user.save({ transaction: t });
-    await t.commit();
+    await user.save();
     res.status(201).json({ expense });
   } catch (err) {
-    await t.rollback();
     res.status(500).json({ error: err });
   }
 };
@@ -62,22 +60,21 @@ const addExpense = async (req, res) => {
 const getExpenses = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    
-    const offset = (page - 1) * limit;
+    const limit = parseInt(req.query.limit) || 5;
+    const skip = (page - 1) * limit;
 
-    const { count, rows } = await Expense.findAndCountAll({
-      where: { UserDetId: req.user.id },
-      limit,
-      offset,
-      order: [['createdAt', 'DESC']]
-    });
+    const expenses = await Expense.find({ user: req.user._id })
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    const total = await Expense.countDocuments({ user: req.user._id });
 
     res.status(200).json({
-      expenses: rows,
+      expenses,
       currentPage: page,
-      totalPages: Math.ceil(count / limit),
-      totalExpenses: count
+      totalPages: Math.ceil(total / limit),
+      totalExpenses: total
     });
 
   } catch (err) {
@@ -87,33 +84,30 @@ const getExpenses = async (req, res) => {
 
 
 const deleteExpense = async (req, res) => {
-    const t = await sequelize.transaction();
   try {
     const expense = await Expense.findOne({
-      where: {
-        id: req.params.id,
-        UserDetId: req.user.id
-      },      transaction: t
+      _id: req.params.id,
+      user: req.user._id
     });
 
     if (!expense) {
-      await t.rollback();
       return res.status(404).json({ message: "Expense not found" });
     }
 
-    const user = await User.findByPk(req.user.id,{ transaction: t });
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $inc: { totalExpense: -expense.amount } }
+    );
 
     user.totalExpense -= Number(expense.amount);
     if (user.totalExpense < 0) user.totalExpense = 0;
 
-    await user.save({ transaction: t });
+    await user.save();
 
-    await expense.destroy({ transaction: t });
-    await t.commit();
+    await expense.deleteOne();
     res.status(200).json({ message: "Deleted" });
 
   } catch (err) {
-     await t.rollback();
     res.status(500).json({ error: err });
   }
 };
@@ -123,10 +117,7 @@ const downloadExpense = async (req, res) => {
     if (!req.user.isPremium) {
       return res.status(401).json({ message: "Unauthorized" });
     }
-
-    const expenses = await Expense.findAll({
-      where: { UserDetId: req.user.id }
-    });
+    const expenses = await Expense.find({ user: req.user._id });
 
     const stringifiedExpenses = JSON.stringify(expenses);
     const filename = `Expense-${req.user.id}-${Date.now()}.txt`;
@@ -134,15 +125,15 @@ const downloadExpense = async (req, res) => {
     await uploadToS3(stringifiedExpenses, filename);
 
     const newDownload = await DownloadedFile.create({
-      UserDetId: req.user.id,
-      fileURL: filename 
+      user: req.user._id,
+      fileURL: filename
     });
 
     const presignedUrl = getPresignedUrl(filename);
 
-    res.status(200).json({ 
+    res.status(200).json({
       fileURL: presignedUrl,
-      downloadId: newDownload.id 
+      downloadId: newDownload.id
     });
 
   } catch (err) {
@@ -156,10 +147,8 @@ const getDownloadHistory = async (req, res) => {
   try {
     if (!req.user.isPremium) return res.status(401).json({ message: "Unauthorized" });
 
-    const files = await DownloadedFile.findAll({
-      where: { UserDetId: req.user.id },
-      order: [['createdAt', 'DESC']] 
-    });
+    const files = await DownloadedFile.find({ user: req.user._id })
+      .sort({ createdAt: -1 });
 
     res.status(200).json({ files });
 
@@ -178,7 +167,8 @@ const getFileDownloadUrl = async (req, res) => {
     const fileId = req.params.id;
 
     const file = await DownloadedFile.findOne({
-      where: { id: fileId, UserDetId: req.user.id }
+      _id: fileId,
+      user: req.user._id
     });
 
     if (!file) {
@@ -195,4 +185,4 @@ const getFileDownloadUrl = async (req, res) => {
 };
 
 
-module.exports={addExpense,getExpenses,deleteExpense,categorizeExpense,downloadExpense,getDownloadHistory, getFileDownloadUrl}
+module.exports = { addExpense, getExpenses, deleteExpense, categorizeExpense, downloadExpense, getDownloadHistory, getFileDownloadUrl }

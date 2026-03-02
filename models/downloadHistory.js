@@ -1,11 +1,14 @@
-const { DataTypes } = require("sequelize");
-const sequelize = require('../utils/db-connection');
+const mongoose = require('mongoose');
 
-const DownloadedFile = sequelize.define('DownloadedFile', {
+const downloadSchema = new mongoose.Schema({
   fileURL: {
-    type: DataTypes.TEXT,
-    allowNull: false
+    type: String,
+    required: true
+  },
+  user: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
   }
-});
+}, { timestamps: true });
 
-module.exports = DownloadedFile;
+module.exports = mongoose.model('DownloadedFile', downloadSchema);

@@ -1,24 +1,27 @@
-const { DataTypes } = require("sequelize");
-const sequelize = require('../utils/db-connection');
+const mongoose = require('mongoose');
 
-const Order = sequelize.define('order', {
-  id: {
-    type: DataTypes.STRING,
-    primaryKey: true,
-    allowNull: false
+const orderSchema = new mongoose.Schema({
+  orderId: {
+    type: String,
+    required: true
   },
   orderAmount: {
-    type: DataTypes.DOUBLE,
-    allowNull: false
+    type: Number,
+    required: true
   },
   orderCurrency: {
-    type: DataTypes.STRING,
-    defaultValue: 'INR'
+    type: String,
+    default: "INR"
   },
   status: {
-    type: DataTypes.ENUM('PENDING', 'SUCCESSFUL', 'FAILED'),
-    defaultValue: 'PENDING'
+    type: String,
+    enum: ['PENDING', 'SUCCESSFUL', 'FAILED'],
+    default: 'PENDING'
+  },
+  user: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
   }
-});
+}, { timestamps: true });
 
-module.exports = Order;
+module.exports = mongoose.model('Order', orderSchema);

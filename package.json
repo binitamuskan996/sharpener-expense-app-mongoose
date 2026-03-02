@@ -22,10 +22,8 @@
     "express": "^5.2.1",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.2.3",
     "morgan": "^1.10.1",
-    "mysql2": "^3.16.0",
-    "sequelize": "^6.37.7",
-    "sequelize-cli": "^6.6.5",
     "sib-api-v3-sdk": "^8.5.0"
   }
 }

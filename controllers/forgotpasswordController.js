@@ -2,24 +2,24 @@ const User = require("../models/user");
 const bcrypt = require("bcrypt");
 const Sib = require('sib-api-v3-sdk');
 const ForgotPasswordRequest = require("../models/forgotpassword");
-require('dotenv').config(); 
+require('dotenv').config();
 
 
 const forgotpassword = async (req, res) => {
   try {
     const { email } = req.body;
 
-    const user = await User.findOne({ where: { email } });
+    const user = await User.findOne({ email });
     if (!user) {
       return res.status(404).json({ message: 'User not found' });
     }
 
     const request = await ForgotPasswordRequest.create({
-      UserDetId: user.id,
+      user: user._id,
       isActive: true
     });
-    console.log("request_id:",request.id)
-    const resetLink = `http://127.0.0.1:5501/public/resetpassword.html?uuid=${request.id}`;
+    console.log("request_id:", request._id)
+    const resetLink = `http://127.0.0.1:5501/public/resetpassword.html?uuid=${request._id}`;
 
     const client = Sib.ApiClient.instance;
     client.authentications['api-key'].apiKey = process.env.API_KEY;
@@ -45,21 +45,21 @@ const forgotpassword = async (req, res) => {
 
 const resetPassword = async (req, res) => {
   try {
-    const { id } = req.params; 
-    console.log("id",id)
+    const { id } = req.params;
+    console.log("id", id)
     const { password } = req.body || {};
 
     if (!password) {
       return res.status(400).json({ message: "Password is required" });
     }
 
-    const request = await ForgotPasswordRequest.findOne({ where: { id } });
+    const request = await ForgotPasswordRequest.findById(id);
     if (!request || !request.isActive) {
       return res.status(400).json({ message: 'Invalid or expired reset link' });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = await User.findByPk(request.UserDetId);
+    const user = await User.findById(request.user);
     if (!user) return res.status(404).json({ message: "User not found" });
 
     user.password = hashedPassword;

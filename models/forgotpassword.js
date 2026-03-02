@@ -1,17 +1,14 @@
-const { DataTypes } = require("sequelize");
-const sequelize = require('../utils/db-connection');
-const { v4: uuidv4 } = require('uuid');
+const mongoose = require('mongoose');
 
-const ForgotPasswordRequest = sequelize.define('ForgotPasswordRequest', {
-    id: {
-        type: DataTypes.UUID,
-        defaultValue: uuidv4,
-        primaryKey: true,
-    },
-    isActive: {
-        type: DataTypes.BOOLEAN,
-        defaultValue: true
-    }
-});
+const forgotSchema = new mongoose.Schema({
+  user: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User'
+  },
+  isActive: {
+    type: Boolean,
+    default: true
+  }
+}, { timestamps: true });
 
-module.exports = ForgotPasswordRequest;
+module.exports = mongoose.model('ForgotPassword', forgotSchema);

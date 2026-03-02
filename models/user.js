@@ -1,33 +1,27 @@
-const { DataTypes } = require("sequelize");
-const sequelize = require("../utils/db-connection");
+const mongoose = require('mongoose');
 
-const User = sequelize.define("UserDet", {
-    id: {
-      type: DataTypes.INTEGER,
-      primaryKey: true,
-      autoIncrement: true
-    },
+const userSchema = new mongoose.Schema({
   name: {
-    type: DataTypes.STRING,
-    allowNull: false
+    type: String,
+    required: true
   },
   email: {
-    type: DataTypes.STRING,
-    allowNull: false,
+    type: String,
+    required: true,
     unique: true
   },
   password: {
-    type: DataTypes.STRING,
-    allowNull: false
+    type: String,
+    required: true
   },
-   isPremium: {
-    type: DataTypes.BOOLEAN,
-    defaultValue: false
+  isPremium: {
+    type: Boolean,
+    default: false
   },
-   totalExpense: {
-    type: DataTypes.INTEGER,
-    defaultValue: 0
+  totalExpense: {
+    type: Number,
+    default: 0
   }
-});
+}, { timestamps: true });
 
-module.exports = User;
+module.exports = mongoose.model('User', userSchema);

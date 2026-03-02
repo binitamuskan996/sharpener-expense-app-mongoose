@@ -21,7 +21,7 @@ const authenticate = (req, res, next) => {
     const decoded = jwt.verify(token, 'secretkey');
     console.log('Decoded token:', decoded);
     
-    User.findByPk(decoded.userId).then(user => {
+    User.findById(decoded.userId).then(user => {
       if (!user) {
         return res.status(404).json({ 
           success: false, 

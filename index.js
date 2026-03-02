@@ -12,7 +12,8 @@ dotenv.config();
 
 const PORT = process.env.PORT || 3000;
 
-const sequelize = require('./utils/db-connection');
+require('./utils/db-connection');
+
 
 const authRoutes = require('./routes/authRoutes');
 const expenseRoutes = require('./routes/expenseRoutes');
@@ -23,7 +24,7 @@ const User = require('./models/user');
 const Expense = require('./models/expense');
 const Order = require('./models/order');
 const ForgotPasswordRequest = require('./models/forgotpassword');
-const DownloadedFile=require('./models/downloadHistory');
+const DownloadedFile = require('./models/downloadHistory');
 const Stream = require('stream');
 
 app.use(cors());
@@ -40,25 +41,21 @@ app.use('/expense', expenseRoutes);
 app.use('/premium', premiumRoutes);
 app.use('/password', forgotpasswordRoutes);
 
-User.hasMany(Expense);
-Expense.belongsTo(User);
+// User.hasMany(Expense);
+// Expense.belongsTo(User);
 
-User.hasMany(Order);
-Order.belongsTo(User);
+// User.hasMany(Order);
+// Order.belongsTo(User);
 
-User.hasMany(ForgotPasswordRequest);
-ForgotPasswordRequest.belongsTo(User);
+// User.hasMany(ForgotPasswordRequest);
+// ForgotPasswordRequest.belongsTo(User);
 
-User.hasMany(DownloadedFile);
-DownloadedFile.belongsTo(User);
+// User.hasMany(DownloadedFile);
+// DownloadedFile.belongsTo(User);
 
 
-sequelize.sync({ force: false })
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
-    });
-  })
-  .catch((err) => {
-    console.error('Unable to connect to the database:', err);
-  });
+
+app.listen(PORT, () => {
+  console.log(`Server running on port ${PORT}`);
+});
+

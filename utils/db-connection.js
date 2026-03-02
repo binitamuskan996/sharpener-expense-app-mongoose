@@ -1,20 +1,7 @@
-const { Sequelize } = require('sequelize');
-const dotenv = require('dotenv');
-dotenv.config();
+const mongoose = require('mongoose');
 
-const sequelize = new Sequelize(  process.env.DB_NAME,process.env.DB_USER,process.env.DB_PASSWORD,{
-      host: process.env.DB_HOST,
-      dialect:'mysql'
-});
+mongoose.connect(process.env.MONGO_URI)
+.then(() => console.log("MongoDB Connected"))
+.catch(err => console.log(err));
 
-(async ()=>{try {
-
-    await sequelize.authenticate();
-    console.log("Connection to the Database has been created");
-
-} catch (error) {
-
-    console.log(error);
-}})();
-
-module.exports=sequelize;
+module.exports = mongoose;

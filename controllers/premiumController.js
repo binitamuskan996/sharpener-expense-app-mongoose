@@ -2,7 +2,6 @@ const Expense = require('../models/expense');
 const Order = require('../models/order');
 const User = require('../models/user');
 const cashfreeService = require('../services/cashfreeServices');
-const sequelize = require('../utils/db-connection');
 
 exports.purchasePremium = async (req, res) => {
   try {
@@ -19,11 +18,11 @@ exports.purchasePremium = async (req, res) => {
     });
 
     await Order.create({
-      id: orderId,
+      orderId,
       orderAmount,
       orderCurrency: "INR",
       status: "PENDING",
-      UserDetId: req.user.id
+      user: req.user._id
     });
 
     res.status(200).json({
@@ -43,7 +42,8 @@ exports.updateTransactionStatus = async (req, res) => {
     const { orderId, status } = req.body;
 
     const order = await Order.findOne({
-      where: { id: orderId, UserDetId: req.user.id }
+      orderId,
+      user: req.user._id
     });
 
     if (!order) {
@@ -52,13 +52,13 @@ exports.updateTransactionStatus = async (req, res) => {
 
     if (status === 'SUCCESS') {
       const paymentDetails = await cashfreeService.verifyPayment(orderId);
-      
+
       if (paymentDetails && paymentDetails[0]?.payment_status === 'SUCCESS') {
-        await order.update({ status: 'SUCCESSFUL' });
-        
-        await req.user.update({ isPremium: true });
-        
-        return res.status(200).json({ 
+        order.status = 'SUCCESSFUL';
+        await order.save();
+        req.user.isPremium = true;
+        await req.user.save();
+        return res.status(200).json({
           message: 'Transaction Successful! You are now a premium user.',
           isPremium: true
         });
@@ -84,11 +84,10 @@ exports.getUserStatus = async (req, res) => {
 };
 
 exports.showLeaderboard = async (req, res) => {
-  try {  
-      const leaderboard = await User.findAll({
-      attributes: ['id', 'name', 'totalExpense'],
-      order: [['totalExpense', 'DESC']]
-    });
+  try {
+    const leaderboard = await User.find()
+      .select('name totalExpense')
+      .sort({ totalExpense: -1 });
 
     res.status(200).json(leaderboard);
 
